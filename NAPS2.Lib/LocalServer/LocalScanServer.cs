@@ -1,7 +1,8 @@
-using System.Net;
 using System.Text;
 using Autofac;
+using EmbedIO;
 using Eto.Forms;
+using Microsoft.Extensions.Logging;
 using NAPS2.EtoForms;
 using NAPS2.EtoForms.Desktop;
 using NAPS2.EtoForms.Ui;
@@ -19,11 +20,16 @@ namespace NAPS2.LocalServer;
 
 public class LocalScanServer : IDisposable
 {
+    static LocalScanServer()
+    {
+        Swan.Logging.Logger.NoLogging();
+    }
+
     private readonly DesktopFormProvider _desktopFormProvider;
     private readonly IDesktopScanController _desktopScanController;
     private readonly UiImageList _imageList;
     private readonly ScanningContext _scanningContext;
-    private readonly HttpListener _listener = new();
+    private readonly WebServer _server;
     private readonly object _scanLock = new();
     private bool _scanInProgress;
     private CancellationTokenSource _cts = new();
@@ -47,31 +53,23 @@ public class LocalScanServer : IDisposable
         _desktopSubFormController = desktopSubFormController;
         _config = config;
 
-        // Bind only to loopback for local-only access
-        _listener.Prefixes.Add("http://127.0.0.1:8765/");
-        _listener.Start();
-        _ = Task.Run(ListenLoop);
-    }
-
-    private async Task ListenLoop()
-    {
-        try
+        // Bind only to loopback for local-only access, using EmbedIO's socket-based listener (as the ESCL server
+        // does) instead of http.sys. Starting asynchronously means a failed bind is logged rather than preventing
+        // the app from launching.
+        _server = new WebServer(o => o
+                .WithMode(HttpListenerMode.EmbedIO)
+                .WithUrlPrefix("http://127.0.0.1:8765/"))
+            .OnAny(HandleRequest);
+        _ = _server.RunAsync(_cts.Token).ContinueWith(t =>
         {
-            while (!_cts.IsCancellationRequested)
+            if (t.IsFaulted)
             {
-                var ctx = await _listener.GetContextAsync().ConfigureAwait(false);
-                _ = Task.Run(() => HandleRequest(ctx));
+                _scanningContext.Logger.LogError(t.Exception, "Could not start the local scan server");
             }
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-        catch (HttpListenerException)
-        {
-        }
+        });
     }
 
-    private async Task HandleRequest(HttpListenerContext context)
+    private async Task HandleRequest(IHttpContext context)
     {
         try
         {
@@ -357,7 +355,7 @@ public class LocalScanServer : IDisposable
     public void Dispose()
     {
         _cts.Cancel();
-        _listener.Close();
+        _server.Dispose();
     }
 }
 

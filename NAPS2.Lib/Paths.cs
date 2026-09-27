@@ -12,27 +12,14 @@ public static class Paths
     {
 #if ZIP
         AppDataPath = Path.Combine(ExecutablePath, "..", "Data");
-#else
-        var userAppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-#if NET6_0_OR_GREATER
-        var subfolder = OperatingSystem.IsWindows() ? "NAPS2" : "naps2";
-        if (string.IsNullOrEmpty(userAppData) && OperatingSystem.IsMacOS())
+        if (!IsFolderWritable(AppDataPath))
         {
-            // Not sure if this is necessary but older macOS (10.15) didn't seem to get the appdata path
-            // TODO: Technically this should be "%HOME%/.config" but keeping this for now, for backwards compatibility
-            userAppData = Environment.ExpandEnvironmentVariables("/Users/%USER%/.config");
-        }
-        else if (OperatingSystem.IsMacOS())
-        {
-            // For .NET 8, the macOS ApplicationData path has changed from the Linux-style "~/.config" to the more
-            // correct "~/Library/Application Support". For backwards compatibility we keep .config for now.
-            // TODO: Migrate macOS application data to "~/Library/Application Support"
-            userAppData = Environment.ExpandEnvironmentVariables("%HOME%/.config");
+            // A portable install keeps its data next to the app, but that location can be read-only for the current
+            // user (e.g. under Program Files), which would otherwise leave the app unable to start at all.
+            AppDataPath = GetUserAppDataPath();
         }
 #else
-        var subfolder = "NAPS2";
-#endif
-        AppDataPath = Path.Combine(userAppData, subfolder);
+        AppDataPath = GetUserAppDataPath();
 #endif
         var dataPathFromEnv = Environment.GetEnvironmentVariable("NAPS2_TEST_DATA");
         if (!string.IsNullOrEmpty(dataPathFromEnv))
@@ -91,6 +78,48 @@ public static class Paths
             // Ignore errors clearing temp files
         }
     }
+
+    private static string GetUserAppDataPath()
+    {
+        var userAppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+#if NET6_0_OR_GREATER
+        var subfolder = OperatingSystem.IsWindows() ? "NAPS2" : "naps2";
+        if (string.IsNullOrEmpty(userAppData) && OperatingSystem.IsMacOS())
+        {
+            // Not sure if this is necessary but older macOS (10.15) didn't seem to get the appdata path
+            // TODO: Technically this should be "%HOME%/.config" but keeping this for now, for backwards compatibility
+            userAppData = Environment.ExpandEnvironmentVariables("/Users/%USER%/.config");
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            // For .NET 8, the macOS ApplicationData path has changed from the Linux-style "~/.config" to the more
+            // correct "~/Library/Application Support". For backwards compatibility we keep .config for now.
+            // TODO: Migrate macOS application data to "~/Library/Application Support"
+            userAppData = Environment.ExpandEnvironmentVariables("%HOME%/.config");
+        }
+#else
+        var subfolder = "NAPS2";
+#endif
+        return Path.Combine(userAppData, subfolder);
+    }
+
+#if ZIP
+    private static bool IsFolderWritable(string folderPath)
+    {
+        try
+        {
+            Directory.CreateDirectory(folderPath);
+            using (File.Create(Path.Combine(folderPath, ".writetest"), 1, FileOptions.DeleteOnClose))
+            {
+            }
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+#endif
 
     private static string EnsureFolderExists(string folderPath)
     {

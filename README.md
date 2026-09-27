@@ -8,6 +8,9 @@ We wanted to reuse the GUI and scanning capabilities of the original NAPS2 Appli
      Opens up the batch diloag and scans according to the batch configuration.
 both return one or multiple pdf files/blobs
 
+## Deployment
+See [PUBLISHING.md](PUBLISHING.md) for how to build the portable folder we hand to client machines.
+
 # NAPS2 - Not Another PDF Scanner
 
 <p align="center">
