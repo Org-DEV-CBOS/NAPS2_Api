@@ -24,4 +24,9 @@ public class ScanParams
     public OcrParams? OcrParams { get; set; }
 
     public CancellationToken OcrCancelToken { get; set; }
+
+    /// <summary>
+    /// Completed when the user cancels the scan, without waiting for the driver to unwind.
+    /// </summary>
+    public TaskCompletionSource<bool>? UserCanceled { get; set; }
 }

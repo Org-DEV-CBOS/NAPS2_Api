@@ -146,24 +146,25 @@ public class LocalScanServer : IDisposable
                         bool.TryParse(req.QueryString["newProfile"], out newProfile);
                     }
 
-                    // Single scan: Run via ScanDefault or ScanWithNewProfile and capture newly added images
-                    var scanTcs = new TaskCompletionSource<List<ProcessedImage>>();
+                    // Single scan: Run via ScanDefault or ScanWithNewProfile and capture newly added images.
+                    // false means the user canceled; that must complete even if the driver is still unwinding.
+                    var scanTcs = new TaskCompletionSource<(bool Completed, List<ProcessedImage> Images)>();
                     Invoker.Current.InvokeDispatch(async () =>
                     {
                         try
                         {
                             int startCount = _imageList.Images.Count;
-                            if (newProfile)
+                            bool completed = newProfile
+                                ? await _desktopScanController.ScanWithNewProfile()
+                                : await _desktopScanController.ScanDefault();
+                            if (!completed)
                             {
-                                await _desktopScanController.ScanWithNewProfile();
-                            }
-                            else
-                            {
-                                await _desktopScanController.ScanDefault();
+                                scanTcs.TrySetResult((false, new List<ProcessedImage>()));
+                                return;
                             }
                             var newUiImages = _imageList.Images.Skip(startCount).ToList();
                             var clones = newUiImages.Select(i => i.GetClonedImage()).ToList();
-                            scanTcs.TrySetResult(clones);
+                            scanTcs.TrySetResult((true, clones));
                         }
                         catch (Exception ex)
                         {
@@ -171,12 +172,15 @@ public class LocalScanServer : IDisposable
                         }
                     });
 
-                    var clonedImages = await scanTcs.Task.ConfigureAwait(false);
+                    var (completedScan, clonedImages) = await scanTcs.Task.ConfigureAwait(false);
 
-                if (clonedImages.Count == 0)
+                if (!completedScan || clonedImages.Count == 0)
                 {
-                    res.StatusCode = 204; // No Content (user canceled or no images)
-                    res.Close();
+                    foreach (var img in clonedImages)
+                    {
+                        img.Dispose();
+                    }
+                    await EndResponse(res, 499, "canceled");
                     return;
                 }
 
@@ -237,6 +241,16 @@ public class LocalScanServer : IDisposable
                     var startTimeUtc = DateTime.UtcNow.AddSeconds(-1);
                     int initialCount = _imageList.Images.Count;
                     Invoker.Current.Invoke(() => _desktopSubFormController.ShowBatchScanForm());
+                    if (_desktopSubFormController.LastBatchFailed)
+                    {
+                        await EndResponse(res, 500, "scan failed");
+                        return;
+                    }
+                    if (!_desktopSubFormController.LastBatchCompleted)
+                    {
+                        await EndResponse(res, 499, "canceled");
+                        return;
+                    }
 
                     var bs = _config.Get(c => c.BatchSettings);
 
@@ -247,8 +261,11 @@ public class LocalScanServer : IDisposable
                         var clones = newUiImages.Select(i => i.GetClonedImage()).ToList();
                         if (clones.Count == 0)
                         {
-                            res.StatusCode = 204;
-                            res.Close();
+                            foreach (var img in clones)
+                            {
+                                img.Dispose();
+                            }
+                            await EndResponse(res, 204);
                             return;
                         }
                         var groups = bs.SaveSeparator == SaveSeparator.None
@@ -292,8 +309,7 @@ public class LocalScanServer : IDisposable
                             : new List<FileInfo>();
                         if (candidates.Count == 0)
                         {
-                            res.StatusCode = 204;
-                            res.Close();
+                            await EndResponse(res, 204);
                             return;
                         }
                         pdfStreams = new List<(string fileName, MemoryStream stream)>();
@@ -350,6 +366,20 @@ public class LocalScanServer : IDisposable
         {
             try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
         }
+    }
+
+    private static async Task EndResponse(IHttpResponse res, int statusCode, string? body = null)
+    {
+        var bytes = Encoding.UTF8.GetBytes(body ?? "");
+        res.StatusCode = statusCode;
+        res.ContentLength64 = bytes.Length;
+        if (bytes.Length > 0)
+        {
+            res.ContentType = "text/plain; charset=utf-8";
+            await res.OutputStream.WriteAsync(bytes, 0, bytes.Length);
+        }
+        await res.OutputStream.FlushAsync();
+        res.Close();
     }
 
     public void Dispose()

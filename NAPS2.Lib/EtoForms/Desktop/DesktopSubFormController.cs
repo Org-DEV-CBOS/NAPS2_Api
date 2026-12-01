@@ -81,11 +81,17 @@ public class DesktopSubFormController : IDesktopSubFormController
         }
     }
 
+    public bool LastBatchCompleted { get; private set; }
+
+    public bool LastBatchFailed { get; private set; }
+
     public void ShowBatchScanForm()
     {
         var form = _formFactory.Create<BatchScanForm>();
         form.ImageCallback = _desktopImagesController.ReceiveScannedImage();
         form.ShowModal();
+        LastBatchCompleted = form.CompletedSuccessfully;
+        LastBatchFailed = form.Failed;
     }
 
     public void ShowScannerSharingForm()

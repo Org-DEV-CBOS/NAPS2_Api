@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Threading;
 using Eto.Drawing;
@@ -54,6 +55,12 @@ public class BatchScanForm : EtoDialogBase
     private readonly Naps2Config _transactionConfig;
     private bool _batchRunning;
     private CancellationTokenSource _cts = new();
+
+    /// <summary>The batch finished without the user canceling it.</summary>
+    public bool CompletedSuccessfully { get; private set; }
+
+    /// <summary>The batch stopped because of an error.</summary>
+    public bool Failed { get; private set; }
 
     public BatchScanForm(Naps2Config config, DialogHelper dialogHelper, IProfileManager profileManager,
         IBatchScanPerformer batchScanPerformer, ErrorOutput errorOutput, IIconProvider iconProvider)
@@ -386,15 +393,21 @@ public class BatchScanForm : EtoDialogBase
         {
             await _batchScanPerformer.PerformBatchScan(_transactionConfig.Get(c => c.BatchSettings), this,
                 image => Invoker.Current.Invoke(() => ImageCallback(image)), ProgressCallback, _cts.Token);
+            var canceled = _cts.IsCancellationRequested;
             Invoker.Current.Invoke(() =>
             {
-                _status.Text = _cts.IsCancellationRequested
+                _status.Text = canceled
                     ? MiscResources.BatchStatusCancelled
                     : MiscResources.BatchStatusComplete;
+                if (!canceled)
+                {
+                    CompletedSuccessfully = true;
+                }
             });
         }
         catch (ScanDriverException ex)
         {
+            Failed = true;
             if (ex is ScanDriverUnknownException)
             {
                 Log.ErrorException("Error in batch scan", ex);
@@ -407,6 +420,7 @@ public class BatchScanForm : EtoDialogBase
         }
         catch (Exception ex)
         {
+            Failed = true;
             Log.ErrorException("Error in batch scan", ex);
             _errorOutput.DisplayError(MiscResources.BatchError, ex);
             Invoker.Current.Invoke(() => { _status.Text = MiscResources.BatchStatusError; });
@@ -426,6 +440,15 @@ public class BatchScanForm : EtoDialogBase
     private void ProgressCallback(string status)
     {
         Invoker.Current.Invoke(() => { _status.Text = status; });
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_batchRunning)
+        {
+            _cts.Cancel();
+        }
     }
 
     private void Cancel(object? sender, EventArgs e)

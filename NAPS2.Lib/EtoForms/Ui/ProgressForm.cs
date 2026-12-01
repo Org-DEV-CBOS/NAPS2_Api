@@ -15,7 +15,13 @@ public class ProgressForm : EtoDialogBase
 
     private volatile bool _loaded;
     private volatile bool _background;
+    private bool _userCanceled;
     private IOperation _operation = null!;
+
+    /// <summary>
+    /// True when the user chose "Run in background" rather than dismissing the dialog.
+    /// </summary>
+    public bool RanInBackground => _background;
 
     public ProgressForm(Naps2Config config) : base(config)
     {
@@ -91,25 +97,35 @@ public class ProgressForm : EtoDialogBase
     private void Cancel_Click(object? sender, EventArgs e)
     {
         TryCancelOp();
+        Close();
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (!_operation.IsFinished && !_background)
+        if (_operation.IsFinished || _background)
         {
-            TryCancelOp();
-            e.Cancel = true;
+            return;
         }
+        if (_operation.AllowCancel)
+        {
+            // Close means cancel. Vetoing the close makes the window reappear every time the user
+            // dismisses it while the driver is still unwinding.
+            TryCancelOp();
+            return;
+        }
+        e.Cancel = true;
     }
 
     private void TryCancelOp()
     {
-        if (Operation.AllowCancel)
+        if (_userCanceled || !Operation.AllowCancel)
         {
-            Operation.Cancel();
-            _cancel.Enabled = false;
+            return;
         }
+        _userCanceled = true;
+        Operation.Cancel();
+        _cancel.Enabled = false;
     }
 
     private void RunInBg_Click(object? sender, EventArgs e)

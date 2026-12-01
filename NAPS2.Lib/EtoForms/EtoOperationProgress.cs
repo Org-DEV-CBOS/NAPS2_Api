@@ -49,17 +49,26 @@ public class EtoOperationProgress : OperationProgress
     {
         Attach(op);
 
-        if (!op.IsFinished)
+        if (op.IsFinished)
         {
-            Invoker.Current.Invoke(() =>
-            {
-                var form = _formFactory.Create<ProgressForm>();
-                form.Operation = op;
-                form.ShowModal();
-            });
+            return;
         }
 
-        if (!op.IsFinished)
+        ProgressForm? form = null;
+        Invoker.Current.Invoke(() =>
+        {
+            if (op.IsFinished)
+            {
+                return;
+            }
+            form = _formFactory.Create<ProgressForm>();
+            form.Operation = op;
+            form.ShowModal();
+        });
+
+        // Only the explicit "Run in background" action should leave a notification behind.
+        // Otherwise closing the dialog (which cancels) immediately opens it again via that notification.
+        if (!op.IsFinished && form?.RanInBackground == true)
         {
             ShowBackgroundProgress(op);
         }

@@ -97,11 +97,13 @@ internal class ScanPerformer : IScanPerformer
         if (!await PopulateDevice(scanProfile, options))
         {
             // User cancelled out of a dialog
+            scanParams.UserCanceled?.TrySetResult(true);
             yield break;
         }
 
         var controller = CreateScanController(scanParams);
         var op = new ScanOperation(options);
+        op.CancelToken.Register(() => scanParams.UserCanceled?.TrySetResult(true));
 
         controller.PageStart += (sender, args) => op.NextPage(args.PageNumber);
         controller.ScanEnd += (sender, args) =>

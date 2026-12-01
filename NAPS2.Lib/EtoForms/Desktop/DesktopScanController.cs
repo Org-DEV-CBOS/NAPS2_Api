@@ -1,4 +1,6 @@
 using NAPS2.EtoForms.Ui;
+using NAPS2.Images;
+using NAPS2.Logging;
 using NAPS2.Scan;
 #if !MAC
 using NAPS2.Wia;
@@ -40,7 +42,7 @@ public class DesktopScanController : IDesktopScanController
             ThumbnailSize = _thumbnailController.RenderSize
         };
 
-    public async Task ScanWithDevice(string deviceID)
+    public async Task<bool> ScanWithDevice(string deviceID)
     {
         _desktopFormProvider.DesktopForm.BringToFront();
         ScanProfile? profile;
@@ -59,7 +61,7 @@ public class DesktopScanController : IDesktopScanController
         {
             if (_config.Get(c => c.NoUserProfiles) && _profileManager.Profiles.Any(x => x.IsLocked))
             {
-                return;
+                return false;
             }
 
             // No profile for the device we're scanning with, so prompt to create one
@@ -88,7 +90,7 @@ public class DesktopScanController : IDesktopScanController
             editSettingsForm.ShowModal();
             if (!editSettingsForm.Result)
             {
-                return;
+                return false;
             }
             profile = editSettingsForm.ScanProfile;
             _profileManager.Mutate(new ListMutation<ScanProfile>.Append(profile),
@@ -97,32 +99,32 @@ public class DesktopScanController : IDesktopScanController
         }
 
         // We got a profile, yay, so we can actually do the scan now
-        await DoScan(profile);
+        return await DoScan(profile);
     }
 
-    public async Task ScanDefault()
+    public async Task<bool> ScanDefault()
     {
         var action = _config.Get(c => c.ScanButtonDefaultAction);
 
         if (action == ScanButtonDefaultAction.AlwaysPrompt)
         {
             _desktopFormProvider.DesktopForm.ShowToolbarMenu(DesktopToolbarMenuType.Scan);
+            return false;
         }
-        else if (_profileManager.DefaultProfile != null)
+        if (_profileManager.DefaultProfile != null)
         {
-            await DoScan(_profileManager.DefaultProfile);
+            return await DoScan(_profileManager.DefaultProfile);
         }
-        else if (_profileManager.Profiles.Count == 0)
+        if (_profileManager.Profiles.Count == 0)
         {
-            await ScanWithNewProfile();
+            return await ScanWithNewProfile();
         }
-        else
-        {
-            _desktopSubFormController.ShowProfilesForm();
-        }
+
+        _desktopSubFormController.ShowProfilesForm();
+        return true;
     }
 
-    public async Task ScanWithNewProfile()
+    public async Task<bool> ScanWithNewProfile()
     {
         var editSettingsForm = _formFactory.Create<EditProfileForm>();
         editSettingsForm.NewProfile = true;
@@ -130,19 +132,19 @@ public class DesktopScanController : IDesktopScanController
         editSettingsForm.ShowModal();
         if (!editSettingsForm.Result)
         {
-            return;
+            return false;
         }
         _profileManager.Mutate(new ListMutation<ScanProfile>.Append(editSettingsForm.ScanProfile),
             ListSelection.Empty<ScanProfile>());
         MaybeSetDefaultProfile(editSettingsForm.ScanProfile);
 
-        await DoScan(editSettingsForm.ScanProfile);
+        return await DoScan(editSettingsForm.ScanProfile);
     }
 
-    public async Task ScanWithProfile(ScanProfile profile)
+    public async Task<bool> ScanWithProfile(ScanProfile profile)
     {
         MaybeSetDefaultProfile(profile);
-        await DoScan(profile);
+        return await DoScan(profile);
     }
 
     private void MaybeSetDefaultProfile(ScanProfile profile)
@@ -153,10 +155,38 @@ public class DesktopScanController : IDesktopScanController
         }
     }
 
-    private async Task DoScan(ScanProfile profile)
+    private async Task<bool> DoScan(ScanProfile profile)
     {
+        var scanParams = DefaultScanParams();
+        // Completes as soon as the user cancels, so callers are not stuck waiting on the driver.
+        var userCanceled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        scanParams.UserCanceled = userCanceled;
+
         var images =
-            _scanPerformer.PerformScan(profile, DefaultScanParams(), _desktopFormProvider.DesktopForm.NativeHandle);
+            _scanPerformer.PerformScan(profile, scanParams, _desktopFormProvider.DesktopForm.NativeHandle);
+        var consume = ReceiveImages(images);
+        await Task.WhenAny(consume, userCanceled.Task);
+        if (userCanceled.Task.IsCompleted)
+        {
+            if (!consume.IsCompleted)
+            {
+                _ = consume.ContinueWith(t =>
+                {
+                    if (t.Exception != null)
+                    {
+                        Log.ErrorException("Scan ended after cancel", t.Exception);
+                    }
+                }, TaskContinuationOptions.OnlyOnFaulted);
+            }
+            return false;
+        }
+
+        await consume;
+        return true;
+    }
+
+    private async Task ReceiveImages(IAsyncEnumerable<ProcessedImage> images)
+    {
         var imageCallback = _desktopImagesController.ReceiveScannedImage();
         await foreach (var image in images)
         {

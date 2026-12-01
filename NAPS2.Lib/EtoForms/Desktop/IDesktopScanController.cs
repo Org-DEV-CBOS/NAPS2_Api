@@ -4,8 +4,12 @@ namespace NAPS2.EtoForms.Desktop;
 
 public interface IDesktopScanController
 {
-    Task ScanWithDevice(string deviceID);
-    Task ScanDefault();
-    Task ScanWithNewProfile();
-    Task ScanWithProfile(ScanProfile profile);
+    /// <returns>False when the user cancels the scan or a dialog that gates it.</returns>
+    Task<bool> ScanWithDevice(string deviceID);
+    /// <returns>False when the user cancels the scan or a dialog that gates it.</returns>
+    Task<bool> ScanDefault();
+    /// <returns>False when the user cancels the scan or a dialog that gates it.</returns>
+    Task<bool> ScanWithNewProfile();
+    /// <returns>False when the user cancels the scan or a dialog that gates it.</returns>
+    Task<bool> ScanWithProfile(ScanProfile profile);
 }

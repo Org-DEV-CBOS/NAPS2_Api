@@ -14,6 +14,10 @@ public interface IDesktopSubFormController
     void ShowProfilesForm();
     void ShowOcrForm();
     void ShowBatchScanForm();
+    /// <summary>Set by <see cref="ShowBatchScanForm"/> after the dialog closes.</summary>
+    bool LastBatchCompleted { get; }
+    /// <summary>Set by <see cref="ShowBatchScanForm"/> after the dialog closes.</summary>
+    bool LastBatchFailed { get; }
     void ShowScannerSharingForm();
     void ShowViewerForm();
     void ShowPdfSettingsForm();
