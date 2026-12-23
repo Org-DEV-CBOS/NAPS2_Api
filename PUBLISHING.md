@@ -6,7 +6,7 @@ nothing is written outside the folder, so no admin rights are needed.
 
 ## Prerequisites
 
-- .NET 9 SDK
+- .NET 10 SDK
 - .NET Framework 4.6.2 targeting pack, for `NAPS2.Portable.exe` (included with Visual Studio). If you
   don't have it, skip step 2 and launch `App\NAPS2.exe` directly.
 
@@ -29,7 +29,7 @@ Run from the repository root. The result is about 200 MB.
 $dest = "$([Environment]::GetFolderPath('Desktop'))\Naps Portable"
 
 # 1. The app
-dotnet publish NAPS2.App.WinForms -c Release-Zip -r win-x64 -f net9-windows -o "$dest\App" `
+dotnet publish NAPS2.App.WinForms -c Release-Zip -r win-x64 -f net10.0-windows -o "$dest\App" `
     /p:DebugType=None /p:DebugSymbols=false
 
 # 2. The launcher
@@ -89,7 +89,7 @@ Get-NetTCPConnection -LocalPort 8765
 UI. The steps above don't include it. To add it:
 
 ```powershell
-dotnet publish NAPS2.App.Worker -c Release-Zip -f net9-windows -o "$dest\_worker"
+dotnet publish NAPS2.App.Worker -c Release-Zip -f net10.0-windows -o "$dest\_worker"
 Copy-Item "$dest\_worker\NAPS2.Worker.exe" "$dest\App" -Force
 Remove-Item -Recurse "$dest\_worker"
 ```
