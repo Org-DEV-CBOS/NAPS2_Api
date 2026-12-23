@@ -11,4 +11,12 @@
             <TargetPath>_win32\twaindsm.dll</TargetPath>
         </ContentWithTargetPath>
     </ItemGroup>
+
+    <!-- Cbos.FileProcessing uses SkiaSharp, which comes with 84 MB of debug symbols that users don't need. -->
+    <Target Name="ExcludeSkiaSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                                   Condition="'%(Filename)%(Extension)' == 'libSkiaSharp.pdb'" />
+        </ItemGroup>
+    </Target>
 </Project>

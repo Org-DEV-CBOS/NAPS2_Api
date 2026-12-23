@@ -1,4 +1,5 @@
 using Autofac;
+using Cbos.FileProcessing;
 using NAPS2.EtoForms;
 using NAPS2.EtoForms.Desktop;
 using NAPS2.EtoForms.Notifications;
@@ -38,6 +39,11 @@ public class GuiModule : Module
         builder.RegisterType<ImageListActions>().AsSelf().SingleInstance();
         builder.RegisterInstance(EtoPlatform.Current.DarkModeProvider);
         builder.RegisterInstance(EtoPlatform.Current.ColorScheme);
+
+        // Big scans are the ones that need compressing the most, so allow more than the default size.
+        builder.RegisterInstance(new FileProcessor(new FileProcessorOptions { MaxFileBytes = 1024L * 1024 * 1024 }))
+            .As<IFileProcessor>();
+        builder.RegisterType<ScanCompressor>().AsSelf();
 
         // Start local scan HTTP server (loopback only)
         builder.RegisterType<LocalScanServer>().AsSelf().SingleInstance();

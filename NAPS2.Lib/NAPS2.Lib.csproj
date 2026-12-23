@@ -35,6 +35,9 @@
     <ProjectReference Include="..\NAPS2.Escl.Server\NAPS2.Escl.Server.csproj" />
     <PackageReference Include="Autofac" Version="8.0.0" />
     <PackageReference Include="Ben.Demystifier" Version="0.4.1" />
+    <!-- Our private package. PUBLISHING.md says how to get access. Its PDFsharp has the same namespaces as
+         NAPS2.PdfSharp, so projects that use this one must not see it when they compile. -->
+    <PackageReference Include="Cbos.FileProcessing" Version="1.0.0" PrivateAssets="compile" />
     <PackageReference Include="CommandLineParser" Version="2.9.1" />
     <PackageReference Include="Eto.Forms" Version="2.8.3" />
     <PackageReference Include="Grpc.Tools" Version="2.65.0" PrivateAssets="all" />

@@ -993,4 +993,25 @@
   <data name="StopScannerSharing" xml:space="preserve">
     <value>Stop Scanner Sharing</value>
   </data>
+  <data name="CompressionFormTitle" xml:space="preserve">
+    <value>Scan Compressed</value>
+  </data>
+  <data name="CompressionSavedFormat" xml:space="preserve">
+    <value>Saved {0} ({1}%)</value>
+  </data>
+  <data name="CompressionNothingSaved" xml:space="preserve">
+    <value>The scan could not be made smaller, so the original is used.</value>
+  </data>
+  <data name="CompressionOriginalFormat" xml:space="preserve">
+    <value>Original: {0}</value>
+  </data>
+  <data name="CompressionCompressedFormat" xml:space="preserve">
+    <value>Compressed: {0}</value>
+  </data>
+  <data name="CompressionOpenOriginal" xml:space="preserve">
+    <value>Open Original</value>
+  </data>
+  <data name="CompressionOpenCompressed" xml:space="preserve">
+    <value>Open Compressed</value>
+  </data>
 </root>

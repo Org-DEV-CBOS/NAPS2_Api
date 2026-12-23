@@ -36,6 +36,9 @@ public class LocalScanServer : IDisposable
     private readonly IProfileManager _profileManager;
     private readonly IDesktopSubFormController _desktopSubFormController;
     private readonly Naps2Config _config;
+    private readonly ScanCompressor _scanCompressor;
+    private readonly IFormFactory _formFactory;
+    private CompressionResultForm? _compressionResultForm;
 
     public LocalScanServer(DesktopFormProvider desktopFormProvider,
         IDesktopScanController desktopScanController,
@@ -43,7 +46,9 @@ public class LocalScanServer : IDisposable
         ScanningContext scanningContext,
         IProfileManager profileManager,
         IDesktopSubFormController desktopSubFormController,
-        Naps2Config config)
+        Naps2Config config,
+        ScanCompressor scanCompressor,
+        IFormFactory formFactory)
     {
         _desktopFormProvider = desktopFormProvider;
         _desktopScanController = desktopScanController;
@@ -52,6 +57,8 @@ public class LocalScanServer : IDisposable
         _profileManager = profileManager;
         _desktopSubFormController = desktopSubFormController;
         _config = config;
+        _scanCompressor = scanCompressor;
+        _formFactory = formFactory;
 
         // Bind only to loopback for local-only access, using EmbedIO's socket-based listener (as the ESCL server
         // does) instead of http.sys. Starting asynchronously means a failed bind is logged rather than preventing
@@ -121,6 +128,9 @@ public class LocalScanServer : IDisposable
                 // Bring the main window to foreground on UI thread
                 Invoker.Current.Invoke(() =>
                 {
+                    // The results of the previous scan would otherwise be in front of the new one
+                    _compressionResultForm?.Close();
+
                     var formOnTop = Application.Instance.Windows.Last();
                     if (PlatformCompat.System.CanUseWin32)
                     {
@@ -322,6 +332,11 @@ public class LocalScanServer : IDisposable
                     }
                 }
 
+                var compressedScans = await _scanCompressor.Compress(
+                    pdfStreams.Select(x => (x.fileName, x.stream.ToArray())));
+                pdfStreams = compressedScans.Select(x => (x.FileName, new MemoryStream(x.Result))).ToList();
+                ShowCompressionResults(compressedScans);
+
                 // Build multipart/form-data with one part per PDF
                 var boundary = "--------------------------" + DateTime.UtcNow.Ticks.ToString("x");
                 res.StatusCode = 200;
@@ -366,6 +381,35 @@ public class LocalScanServer : IDisposable
         {
             try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
         }
+    }
+
+    /// <summary>
+    /// Shows the original and compressed files. The response doesn't wait for the user to close the window.
+    /// </summary>
+    private void ShowCompressionResults(List<CompressedScan> scans)
+    {
+        var pdfs = scans.Where(x => x.IsPdf).ToList();
+        if (pdfs.Count == 0) return;
+        Invoker.Current.InvokeDispatch(() =>
+        {
+            try
+            {
+                var form = _formFactory.Create<CompressionResultForm>();
+                form.Scans = pdfs;
+                form.Owner = _desktopFormProvider.DesktopForm;
+                form.Closed += (_, _) =>
+                {
+                    if (_compressionResultForm == form) _compressionResultForm = null;
+                };
+                _compressionResultForm = form;
+                form.Show();
+            }
+            catch (Exception ex)
+            {
+                // The scan itself worked, so this must not affect it
+                _scanningContext.Logger.LogError(ex, "Could not show the compression results");
+            }
+        });
     }
 
     private static async Task EndResponse(IHttpResponse res, int statusCode, string? body = null)

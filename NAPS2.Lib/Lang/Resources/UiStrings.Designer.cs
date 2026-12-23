@@ -2686,5 +2686,68 @@ namespace NAPS2.Lang.Resources {
                 return ResourceManager.GetString("ZoomOut", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Scan Compressed.
+        /// </summary>
+        internal static string CompressionFormTitle {
+            get {
+                return ResourceManager.GetString("CompressionFormTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Saved {0} ({1}%).
+        /// </summary>
+        internal static string CompressionSavedFormat {
+            get {
+                return ResourceManager.GetString("CompressionSavedFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The scan could not be made smaller, so the original is used..
+        /// </summary>
+        internal static string CompressionNothingSaved {
+            get {
+                return ResourceManager.GetString("CompressionNothingSaved", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Original: {0}.
+        /// </summary>
+        internal static string CompressionOriginalFormat {
+            get {
+                return ResourceManager.GetString("CompressionOriginalFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Compressed: {0}.
+        /// </summary>
+        internal static string CompressionCompressedFormat {
+            get {
+                return ResourceManager.GetString("CompressionCompressedFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Open Original.
+        /// </summary>
+        internal static string CompressionOpenOriginal {
+            get {
+                return ResourceManager.GetString("CompressionOpenOriginal", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Open Compressed.
+        /// </summary>
+        internal static string CompressionOpenCompressed {
+            get {
+                return ResourceManager.GetString("CompressionOpenCompressed", resourceCulture);
+            }
+        }
     }
 }

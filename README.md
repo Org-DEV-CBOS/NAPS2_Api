@@ -8,6 +8,9 @@ We wanted to reuse the GUI and scanning capabilities of the original NAPS2 Appli
      Opens up the batch diloag and scans according to the batch configuration.
 both return one or multiple pdf files/blobs
 
+Scanned PDFs are compressed as far as possible before they are returned. A window in the app then shows the original
+and the compressed file side by side, with the space saved. If a file can't be made smaller, the original is returned.
+
 ## Deployment
 See [PUBLISHING.md](PUBLISHING.md) for how to build the portable folder we hand to client machines.
 

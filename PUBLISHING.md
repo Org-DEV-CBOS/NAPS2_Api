@@ -9,6 +9,13 @@ nothing is written outside the folder, so no admin rights are needed.
 - .NET 10 SDK
 - .NET Framework 4.6.2 targeting pack, for `NAPS2.Portable.exe` (included with Visual Studio). If you
   don't have it, skip step 2 and launch `App\NAPS2.exe` directly.
+- Access to our private package `Cbos.FileProcessing`, which compresses the scans. Ask for read access to
+  the package, create a GitHub classic token with only the `read:packages` scope, and run this once. Never
+  commit the token, because this repository is public.
+
+  ```powershell
+  dotnet nuget add source https://nuget.pkg.github.com/Org-DEV-CBOS/index.json --name cbos --username YOUR_GITHUB_NAME --password YOUR_TOKEN
+  ```
 
 ## Layout
 
